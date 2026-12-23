@@ -83,7 +83,7 @@ Build pertama butuh beberapa menit karena semua pustaka Rust dikompilasi.
 #### 3. Pasang
 
 ```bash
-sudo apt install "./src-tauri/target/release/bundle/deb/Tempest SSH_0.1.0_amd64.deb"
+sudo apt install "./src-tauri/target/release/bundle/deb/Tempest SSH_0.1.1_amd64.deb"
 ```
 
 Tanpa hak root, cukup salin programnya:
@@ -245,8 +245,8 @@ tests/server.sh stop                                   # matikan dan bersihkan
 Samakan versi di `package.json`, `src-tauri/Cargo.toml`, dan `src-tauri/tauri.conf.json`, lalu commit dan kirim tag-nya. GitHub Actions mem-build semua paket dan menerbitkannya di Releases.
 
 ```bash
-git tag v0.1.0
-git push origin v0.1.0
+git tag v0.1.1
+git push origin v0.1.1
 ```
 
 ### Cara kerja
@@ -284,4 +284,4 @@ Tiap tab menjalankan satu proses `ssh` di dalam PTY dengan `ControlMaster`. Pane
 
 ## Lisensi
 
-Kode Tempest SSH dirilis dengan [lisensi MIT](LICENSE). Gambar ikon aplikasi tidak termasuk dalam lisensi ini.
+Tempest SSH dirilis dengan [lisensi MIT](LICENSE).
