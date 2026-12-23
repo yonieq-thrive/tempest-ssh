@@ -1,0 +1,58 @@
+# Membuat rilis saat tag versi dikirim, misalnya: git tag v0.1.0 && git push origin v0.1.0
+name: Rilis
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  linux:
+    # Versi lama sengaja dipakai supaya hasilnya jalan di lebih banyak distro (glibc 2.35).
+    runs-on: ubuntu-22.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Cocokkan tag dengan versi aplikasi
+        run: |
+          for v in "$(jq -r .version src-tauri/tauri.conf.json)" "$(jq -r .version package.json)" "$(sed -n 's/^version = "\(.*\)"/\1/p' src-tauri/Cargo.toml | head -1)"; do
+            [ "v$v" = "$GITHUB_REF_NAME" ] || { echo "::error::Tag $GITHUB_REF_NAME tidak sama dengan versi $v"; exit 1; }
+          done
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+
+      - name: Pasang kebutuhan build
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends build-essential pkg-config libwebkit2gtk-4.1-dev librsvg2-dev rpm file xdg-utils
+          rustup toolchain install stable --profile minimal
+          rustup default stable
+
+      - run: npm ci
+
+      - name: Tes unit
+        run: |
+          npm run build
+          cargo test --release --locked --lib --manifest-path src-tauri/Cargo.toml
+
+      - name: Build paket
+        run: npm run tauri build -- --bundles deb,rpm,appimage
+        env:
+          APPIMAGE_EXTRACT_AND_RUN: 1
+
+      - name: Terbitkan rilis
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir rilis
+          find src-tauri/target/release/bundle -maxdepth 2 -type f \( -name '*.deb' -o -name '*.rpm' -o -name '*.AppImage' \) -exec cp {} rilis/ \;
+          cd rilis
+          for f in *" "*; do [ -e "$f" ] && mv "$f" "${f// /-}"; done
+          [ "$(ls | wc -l)" = 3 ] || { ls; echo "::error::Jumlah paket tidak lengkap"; exit 1; }
+          sha256sum * > SHA256SUMS
+          gh release create "$GITHUB_REF_NAME" * --repo "$GITHUB_REPOSITORY" --verify-tag --title "Tempest SSH $GITHUB_REF_NAME" --generate-notes

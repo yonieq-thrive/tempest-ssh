@@ -37,9 +37,23 @@ Koneksinya memakai `ssh` bawaan sistem, bukan implementasi SSH sendiri. Password
 
 ## Pemasangan
 
-Aplikasi ini dibangun dari source. Dikembangkan dan dites di Parrot OS 7 (berbasis Debian) dengan KDE Plasma.
+Dikembangkan dan dites di Parrot OS 7 (berbasis Debian) dengan KDE Plasma.
 
-### 1. Kebutuhan
+### Unduh paket siap pakai
+
+Ambil dari halaman [Releases](https://github.com/yonieq-thrive/tempest-ssh/releases). Semua paket untuk Linux 64-bit (x86_64).
+
+| File | Untuk | Cara pasang |
+|---|---|---|
+| `.deb` | Debian 12+, Ubuntu 22.04+, Parrot, Kali, Mint | `sudo apt install ./Tempest-SSH_*.deb` |
+| `.rpm` | Fedora | `sudo dnf install ./Tempest-SSH-*.rpm` |
+| `.AppImage` | Distro lain, tanpa dipasang | `chmod +x Tempest-SSH_*.AppImage`, lalu jalankan |
+
+AppImage tetap membutuhkan `ssh` dan keyring dari sistem. Cocokkan unduhan dengan `sha256sum -c SHA256SUMS --ignore-missing`.
+
+### Build dari source
+
+#### 1. Kebutuhan
 
 | Kebutuhan | Versi |
 |---|---|
@@ -54,7 +68,7 @@ Pustaka sistem di Debian, Ubuntu, atau Parrot:
 sudo apt install build-essential pkg-config libwebkit2gtk-4.1-dev librsvg2-dev openssh-client
 ```
 
-### 2. Build
+#### 2. Build
 
 ```bash
 git clone git@github.com:yonieq-thrive/tempest-ssh.git
@@ -65,7 +79,7 @@ npm run tauri build
 
 Build pertama butuh beberapa menit karena semua pustaka Rust dikompilasi.
 
-### 3. Pasang
+#### 3. Pasang
 
 ```bash
 sudo apt install "./src-tauri/target/release/bundle/deb/Tempest SSH_0.1.0_amd64.deb"
@@ -223,6 +237,15 @@ cargo test                                             # tes unit
 tests/server.sh                                        # nyalakan server percobaan
 cargo test --test ssh -- --ignored --test-threads=1    # tes integrasi
 tests/server.sh stop                                   # matikan dan bersihkan
+```
+
+### Membuat rilis
+
+Samakan versi di `package.json`, `src-tauri/Cargo.toml`, dan `src-tauri/tauri.conf.json`, lalu commit dan kirim tag-nya. GitHub Actions mem-build semua paket dan menerbitkannya di Releases.
+
+```bash
+git tag v0.1.0
+git push origin v0.1.0
 ```
 
 ### Cara kerja
