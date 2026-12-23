@@ -1,0 +1,35 @@
+[package]
+name = "tempest-ssh"
+version = "0.1.0"
+description = "Klien SSH dan SFTP desktop"
+edition = "2021"
+rust-version = "1.85"
+resolver = "3"
+
+[lib]
+name = "tempest_ssh"
+
+[[bin]]
+name = "tempest-ssh"
+path = "src/main.rs"
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }
+tauri-plugin-dialog = "2"
+tauri-plugin-clipboard-manager = "2"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tokio = { version = "1", features = ["rt-multi-thread", "io-util", "io-std", "net", "process", "sync", "time", "fs", "macros"] }
+futures = "0.3"
+portable-pty = "0.9"
+russh-sftp = "*"
+keyring = { version = "3", default-features = false, features = ["async-secret-service", "tokio", "crypto-rust"] }
+dirs = "6"
+uuid = { version = "1", features = ["v4"] }
+
+[profile.release]
+strip = true
+lto = "thin"
