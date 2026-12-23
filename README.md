@@ -98,7 +98,7 @@ Build pertama butuh beberapa menit karena semua pustaka Rust dikompilasi.
 #### 3. Pasang
 
 ```bash
-sudo apt install "./src-tauri/target/release/bundle/deb/Tempest SSH_0.1.1_amd64.deb"
+sudo apt install "./src-tauri/target/release/bundle/deb/Tempest SSH_0.2.0_amd64.deb"
 ```
 
 Tanpa hak root, cukup salin programnya:
@@ -311,8 +311,8 @@ powershell -File tests\server.ps1 stop
 Samakan versi di `package.json`, `src-tauri/Cargo.toml`, dan `src-tauri/tauri.conf.json`, lalu commit dan kirim tag-nya. GitHub Actions mem-build paket Linux dan installer Windows, lalu menerbitkannya di Releases hanya kalau keduanya berhasil.
 
 ```bash
-git tag v0.1.1
-git push origin v0.1.1
+git tag v0.2.0
+git push origin v0.2.0
 ```
 
 ### Cara kerja
