@@ -1,38 +1,259 @@
+<div align="center">
+
+<img src="src-tauri/icons/icon.png" width="96" alt="Ikon Tempest SSH">
+
 # Tempest SSH
 
-Klien SSH dan SFTP desktop (Tauri: Rust + React). Koneksinya memakai `ssh` bawaan sistem.
+Klien SSH dan SFTP desktop untuk Linux, dibuat untuk yang harus mengurus banyak server.
 
-- Daftar server: `~/.config/tempest-ssh/servers.json` (tanpa password)
-- Password: Secret Service (GNOME Keyring / KWallet), nama layanan `tempest-ssh`
+</div>
 
-## Perintah
+![Terminal Tempest SSH dengan daftar server di samping](docs/gambar/terminal.png)
 
+Koneksinya memakai `ssh` bawaan sistem, bukan implementasi SSH sendiri. Password dan private key disimpan di keyring laptop, bukan di file biasa. Tidak ada akun dan tidak ada sinkronisasi ke cloud.
+
+> Semua server, alamat, dan key di gambar halaman ini adalah contoh.
+
+## Daftar isi
+
+- [Fitur](#fitur)
+- [Pemasangan](#pemasangan)
+- [Cara pakai](#cara-pakai)
+- [Pintasan keyboard](#pintasan-keyboard)
+- [Penyimpanan dan keamanan](#penyimpanan-dan-keamanan)
+- [Mengatasi masalah](#mengatasi-masalah)
+- [Batasan](#batasan)
+- [Pengembangan](#pengembangan)
+
+## Fitur
+
+- **Daftar server** dengan grup, label, favorit, catatan, dan pencarian cepat
+- **Terminal banyak tab**, login dengan password, key (`.pem`), atau certificate SSH
+- **Keychain**: simpan key sekali, lalu terapkan ke banyak server
+- **Transfer file** dengan drag & drop, lewat koneksi yang sama dengan terminal
+- **Penanda production**: tab merah dan peringatan khusus sebelum menghapus file
+- **Status koneksi yang jelas**: membedakan login ditolak, server tidak terjangkau, koneksi terputus, dan identitas server yang berubah
+- **Sidebar yang bisa diciutkan** untuk layar kecil
+
+## Pemasangan
+
+Aplikasi ini dibangun dari source. Dikembangkan dan dites di Parrot OS 7 (berbasis Debian) dengan KDE Plasma.
+
+### 1. Kebutuhan
+
+| Kebutuhan | Versi |
+|---|---|
+| Rust | 1.85 atau lebih baru |
+| Node.js | dikembangkan dengan versi 24 LTS |
+| OpenSSH client | bawaan distro |
+| Keyring | layanan Secret Service, misalnya GNOME Keyring |
+
+Pustaka sistem di Debian, Ubuntu, atau Parrot:
+
+```bash
+sudo apt install build-essential pkg-config libwebkit2gtk-4.1-dev librsvg2-dev openssh-client
 ```
+
+### 2. Build
+
+```bash
+git clone git@github.com:yonieq-thrive/tempest-ssh.git
+cd tempest-ssh
 npm install
+npm run tauri build
+```
+
+Build pertama butuh beberapa menit karena semua pustaka Rust dikompilasi.
+
+### 3. Pasang
+
+```bash
+sudo apt install "./src-tauri/target/release/bundle/deb/Tempest SSH_0.1.0_amd64.deb"
+```
+
+Tanpa hak root, cukup salin programnya:
+
+```bash
+install -Dm755 src-tauri/target/release/tempest-ssh ~/.local/bin/tempest-ssh
+```
+
+## Cara pakai
+
+### Menambah server
+
+Klik **+ Server**, lalu isi form. Cara tercepat adalah menempel perintah SSH di kolom pertama, misalnya `ssh deploy@api.example.com -p 2222`. Host, user, port, dan file key (`-i`) terisi sendiri.
+
+![Form tambah server](docs/gambar/tambah-server.png)
+
+- **Grup**: kalau grupnya sudah punya server, user, port, dan cara loginnya ikut disalin.
+- **Password** boleh dikosongkan. Aplikasi akan menanyakannya saat konek dan menawarkan untuk menyimpannya.
+- **Server production** memberi warna merah pada tab dan garis atas jendela.
+
+### Mencari dan menyambung
+
+Klik server di sidebar, atau tekan `Ctrl+K` lalu ketik sebagian nama, grup, alamat, atau label. `Ctrl+klik` membuka tab kedua ke server yang sama.
+
+![Pencarian cepat](docs/gambar/cari.png)
+
+Saat pertama kali menyambung, aplikasi menampilkan sidik jari server untuk dikonfirmasi. Selama proses berjalan, layar ini muncul dan bisa dibatalkan kapan saja.
+
+![Layar menyambungkan](docs/gambar/menyambungkan.png)
+
+### Memindahkan file
+
+Tekan tombol **File** atau `Ctrl+Shift+F`. Panel kiri adalah laptop, panel kanan adalah server.
+
+![Panel file saat menyeret file ke server](docs/gambar/file.png)
+
+- **Unggah**: seret dari panel laptop ke panel server, atau langsung dari file manager.
+- **Unduh**: seret dari panel server ke panel laptop, atau pilih filenya lalu klik **Unduh**.
+- Beberapa file dan folder bisa sekaligus dengan `Ctrl+klik`.
+- Aplikasi bertanya dulu sebelum menimpa file yang sudah ada.
+
+### Keychain
+
+Satu key sering dipakai di banyak server. Di Keychain, key cukup dimasukkan sekali.
+
+![Halaman Keychain](docs/gambar/keychain.png)
+
+**Menambah key.** Label dan private key wajib diisi, certificate opsional. Isinya bisa ditempel ke template yang tersedia, atau jatuhkan filenya ke area di bawah form. Private key dan certificate boleh dijatuhkan bersamaan.
+
+![Form tambah key dengan area drag and drop](docs/gambar/tambah-key.png)
+
+**Menerapkan ke server.** Setelah key disimpan, centang server yang memakainya. Satu grup bisa dicentang sekaligus. Server yang centangnya dilepas kembali login dengan password.
+
+![Memilih server untuk sebuah key](docs/gambar/terapkan-key.png)
+
+| Format | Didukung |
+|---|---|
+| RSA dan EC (PEM), PKCS#8, OpenSSH | Ya |
+| Key dengan passphrase | Ya, passphrase ikut disimpan di keyring |
+| Certificate SSH (`*-cert.pub`) | Ya, masa berlakunya tampil di kartu |
+| PuTTY (`.ppk`) | Belum, ubah dulu ke OpenSSH lewat PuTTYgen |
+| Certificate TLS/SSL (`.crt`) | Tidak, ini bukan certificate SSH |
+
+Kalau memakai **Buat baru**, salin **Public key** dari kartunya ke `~/.ssh/authorized_keys` di tiap server sebelum dipakai login.
+
+### Saat koneksi terputus
+
+![Kartu koneksi terputus dan sidebar yang diciutkan](docs/gambar/terputus.png)
+
+| Kartu | Artinya |
+|---|---|
+| Sesi berakhir | Keluar dengan normal |
+| Koneksi terputus | Jaringan, VPN, atau server putus di tengah sesi |
+| Server tidak terjangkau | VPN mati, atau host dan port salah |
+| Login ditolak | User, password, atau key tidak diterima |
+| Identitas server berubah | Server diinstal ulang, atau koneksi mungkin disadap |
+
+**Lihat terminal** menampilkan lagi output terakhir. Kalau jaringan mati diam-diam, kartunya baru muncul setelah sekitar 1,5 menit karena aplikasi menunggu dulu kalau-kalau koneksinya pulih.
+
+### Setting
+
+![Dialog setting](docs/gambar/setting.png)
+
+Ukuran font, bentuk kursor, riwayat baris, salin otomatis, file tersembunyi, serta user dan port bawaan untuk server baru. Perubahan langsung berlaku di terminal yang terbuka.
+
+## Pintasan keyboard
+
+| Tombol | Fungsi |
+|---|---|
+| `Ctrl+K` | Cari server (di luar terminal) |
+| `Ctrl+Shift+K` | Cari server, juga dari dalam terminal |
+| `Ctrl+Shift+F` | Buka atau tutup panel file |
+| `Ctrl+Shift+B` | Ciutkan atau lebarkan sidebar |
+| `Ctrl+Shift+W` | Tutup tab |
+| `Ctrl+Tab` / `Ctrl+Shift+Tab` | Pindah tab |
+| `Ctrl+Shift+C` / `Ctrl+Shift+V` | Salin dan tempel di terminal |
+| `Ctrl+klik` server | Buka di tab baru |
+| Klik tengah pada tab | Tutup tab |
+
+`Ctrl+K` tidak dipakai di dalam terminal karena bash dan nano menggunakannya.
+
+## Penyimpanan dan keamanan
+
+| Data | Lokasi |
+|---|---|
+| Daftar server | `~/.config/tempest-ssh/servers.json` |
+| Nama key, sidik jari, public key, certificate | `~/.config/tempest-ssh/keys.json` |
+| Password, private key, passphrase | Keyring, dengan nama layanan `tempest-ssh` |
+| Identitas server | `~/.ssh/known_hosts`, sama dengan `ssh` biasa |
+
+- Kedua file JSON hanya bisa dibaca pemiliknya (izin `600`) dan tidak berisi password atau private key.
+- Password diserahkan ke `ssh` lewat `SSH_ASKPASS`, jadi tidak pernah muncul di daftar proses.
+- Password tersimpan hanya diberikan kalau pertanyaannya memang untuk `user@host` server tersebut, dan hanya sekali. Setelah itu aplikasi bertanya ke pengguna.
+- Private key dari Keychain ditulis ke folder runtime (`$XDG_RUNTIME_DIR`) saat login, lalu dihapus setelah tersambung.
+
+**Cadangan.** Menyalin folder `~/.config/tempest-ssh` hanya mencadangkan daftarnya. Simpan sendiri file `.pem` aslinya, karena private key tidak bisa diekspor dari aplikasi.
+
+## Mengatasi masalah
+
+| Masalah | Yang bisa dicoba |
+|---|---|
+| Server tidak terjangkau | Nyalakan VPN, lalu cek host dan port |
+| Password terus ditanya | Pastikan keyring aktif dan tidak terkunci, dan centang pilihan simpan |
+| File key ditolak karena izinnya | Klik **Perbaiki izin dan sambungkan** |
+| Login ditolak setelah memakai key baru | Pasang public key-nya di `~/.ssh/authorized_keys` pada server |
+| Identitas server berubah | Pastikan ke admin server. Kalau memang diinstal ulang, jalankan `ssh-keygen -R alamat-server` |
+
+## Batasan
+
+- Baru dites di Linux.
+- File belum bisa diseret keluar jendela ke file manager. Untuk mengunduh, seret ke panel laptop.
+- Belum ada port forwarding, snippet perintah, dan layar terbagi.
+- Kalau host yang diisi adalah alias `HostName` dari `~/.ssh/config`, password tersimpan tidak diberikan otomatis. Isi alamat aslinya, atau pakai key.
+
+## Pengembangan
+
+Dibuat dengan [Tauri 2](https://tauri.app) (Rust), React, TypeScript, dan [xterm.js](https://xtermjs.org).
+
+```bash
 npm run tauri dev                      # mode pengembangan
-npm run tauri build -- --no-bundle     # hasil: src-tauri/target/release/tempest-ssh
-npm run tauri build                    # sekaligus paket .deb
+npm run check                          # cek tipe TypeScript
+npm run tauri build -- --no-bundle     # program saja, tanpa paket .deb
 ```
 
-## Tes
+### Tes
 
-```
+Tes integrasi memakai server SSH sekali pakai di container, jadi butuh [Podman](https://podman.io) dan keyring yang tidak terkunci.
+
+```bash
 cd src-tauri
-cargo test                                                    # tes unit
-tests/server.sh                                               # server SSH sekali pakai (podman)
-cargo test --test ssh -- --ignored --test-threads=1
-tests/server.sh stop
+cargo test                                             # tes unit
+tests/server.sh                                        # nyalakan server percobaan
+cargo test --test ssh -- --ignored --test-threads=1    # tes integrasi
+tests/server.sh stop                                   # matikan dan bersihkan
 ```
 
-## Susunan
+### Cara kerja
+
+```mermaid
+flowchart LR
+    UI["Tampilan<br>React + xterm.js"] <--> App["Backend<br>Rust"]
+    App -->|PTY| SSH["ssh"]
+    App -->|SFTP| Mux["ssh, koneksi yang sama"]
+    SSH -->|SSH_ASKPASS| App
+    App <--> Key["Keyring"]
+    SSH --> Server["Server"]
+    Mux --> SSH
+```
+
+Tiap tab menjalankan satu proses `ssh` di dalam PTY dengan `ControlMaster`. Panel file menumpang koneksi itu, jadi tidak perlu login dua kali.
+
+### Susunan kode
 
 | Berkas | Isi |
 |---|---|
 | `src-tauri/src/session.rs` | Proses `ssh` per tab, terminal, ControlMaster |
 | `src-tauri/src/askpass.rs` | Menjawab pertanyaan password dan host key dari `ssh` |
 | `src-tauri/src/sftp.rs` | Daftar file, unggah, unduh |
-| `src/App.tsx` | Layar utama, tab, pencarian |
-| `src/settings.ts` | Setting, disimpan di localStorage aplikasi |
-| `src-tauri/src/keys.rs` | Keychain: isi key di keyring, data umumnya di `keys.json` |
-| `src/Keychain.tsx` | Halaman Keychain, tambah key, terapkan ke server |
+| `src-tauri/src/keys.rs` | Keychain: memeriksa, merapikan, dan menyimpan key |
+| `src-tauri/src/secrets.rs` | Akses ke keyring |
+| `src-tauri/src/store.rs` | Daftar server |
+| `src/App.tsx` | Layar utama, tab, sidebar, pencarian |
+| `src/Terminal.tsx` | Terminal |
 | `src/Files.tsx` | Panel file dan drag & drop |
+| `src/Keychain.tsx` | Halaman Keychain |
+| `src/Status.tsx` | Layar menyambungkan dan terputus |
+| `src/Dialogs.tsx` | Form server, setting, dan pertanyaan login |
+| `src/settings.ts` | Nilai bawaan dan penyimpanan setting |
