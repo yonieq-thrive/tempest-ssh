@@ -24,6 +24,7 @@ Koneksinya memakai `ssh` bawaan sistem, bukan implementasi SSH sendiri. Password
 - [Mengatasi masalah](#mengatasi-masalah)
 - [Batasan](#batasan)
 - [Pengembangan](#pengembangan)
+- [Lisensi](#lisensi)
 
 ## Fitur
 
@@ -280,3 +281,7 @@ Tiap tab menjalankan satu proses `ssh` di dalam PTY dengan `ControlMaster`. Pane
 | `src/Status.tsx` | Layar menyambungkan dan terputus |
 | `src/Dialogs.tsx` | Form server, setting, dan pertanyaan login |
 | `src/settings.ts` | Nilai bawaan dan penyimpanan setting |
+
+## Lisensi
+
+Kode Tempest SSH dirilis dengan [lisensi MIT](LICENSE). Gambar ikon aplikasi tidak termasuk dalam lisensi ini.
