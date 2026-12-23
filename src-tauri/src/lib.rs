@@ -1,4 +1,5 @@
 pub mod askpass;
+pub mod backup;
 pub mod keys;
 pub mod secrets;
 pub mod session;
@@ -13,7 +14,7 @@ use store::{Server, Store};
 use tauri::{ipc::{Channel, InvokeResponseBody}, Emitter, Manager as _, State};
 
 type R<T> = Result<T, String>;
-struct App { store: Mutex<Store>, keychain: Mutex<Keychain>, sessions: Arc<Manager>, transfers: Arc<sftp::Transfers>, emit: session::Emit }
+struct App { store: Mutex<Store>, keychain: Mutex<Keychain>, sessions: Arc<Manager>, transfers: Arc<sftp::Transfers>, emit: session::Emit, import: Mutex<Option<backup::Plan>> }
 
 async fn blocking<T: Send + 'static>(f: impl FnOnce() -> R<T> + Send + 'static) -> R<T> {
     tauri::async_runtime::spawn_blocking(f).await.map_err(|e| e.to_string())?
@@ -162,6 +163,40 @@ async fn transfer(app: State<'_, App>, id: String, session: String, upload: bool
 #[tauri::command]
 fn cancel_transfer(app: State<App>, id: String) { app.transfers.cancel(&id) }
 
+/// Tanpa password, data rahasia tidak ikut diekspor.
+#[tauri::command]
+async fn export_backup(app: State<'_, App>, path: String, password: Option<String>, settings: serde_json::Value) -> R<backup::Exported> {
+    let (servers, keys) = (app.store.lock().unwrap().list().to_vec(), app.keychain.lock().unwrap().list().to_vec());
+    blocking(move || {
+        let (data, warnings) = backup::collect(servers, keys, settings, password.is_some(), &secrets::get)?;
+        backup::export(&path, data, warnings, password.as_deref(), now())
+    }).await
+}
+#[tauri::command]
+async fn inspect_backup(path: String) -> R<backup::Info> { blocking(move || backup::info(&backup::read(path.as_ref())?)).await }
+/// Memeriksa seluruh isi file tanpa mengubah apa pun. Hasilnya disimpan sampai apply_backup atau discard_backup.
+#[tauri::command]
+async fn open_backup(app: State<'_, App>, path: String, password: String) -> R<backup::Preview> {
+    let (servers, keys, m) = (app.store.lock().unwrap().list().to_vec(), app.keychain.lock().unwrap().list().to_vec(), app.sessions.clone());
+    let plan = blocking(move || {
+        let data = backup::decode(&backup::read(path.as_ref())?, &password)?;
+        backup::plan(data, &servers, &keys, &secrets::get, &|t, p| keys::inspect(t, p, m.dir(), m.exe()), &|c, f| keys::check_cert(c, f, m.dir(), m.exe()))
+    }).await?;
+    let preview = plan.preview();
+    *app.import.lock().unwrap() = Some(plan);
+    Ok(preview)
+}
+#[tauri::command]
+async fn apply_backup(h: tauri::AppHandle, replace: std::collections::HashSet<String>, progress: Channel<backup::Progress>) -> R<backup::Summary> {
+    blocking(move || {
+        let app = h.state::<App>();
+        let plan = app.import.lock().unwrap().take().ok_or("Tidak ada impor yang sedang berjalan")?;
+        backup::apply(plan, &replace, &app.store, &app.keychain, &|p| { let _ = progress.send(p); })
+    }).await
+}
+#[tauri::command]
+fn discard_backup(app: State<App>) { app.import.lock().unwrap().take(); }
+
 /// Folder socket per proses, jadi dua jendela aplikasi tidak saling mengganggu.
 fn runtime_dir() -> PathBuf {
     let base = dirs::runtime_dir().unwrap_or_else(std::env::temp_dir).join("tempest-ssh");
@@ -183,13 +218,14 @@ pub fn run() {
                 store: Mutex::new(Store::open(conf.join("servers.json"))?),
                 keychain: Mutex::new(Keychain::open(conf.join("keys.json"))?),
                 sessions: Manager::new(runtime_dir(), std::env::current_exe()?, emit.clone())?,
-                transfers: Default::default(), emit,
+                transfers: Default::default(), emit, import: Default::default(),
             });
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![servers, save_servers, delete_server, save_password, keys, add_key, read_key_file, update_key, apply_key, delete_key, fix_key_permission,
             open_session, write_session, ack_session, resize_session, close_session, answer_prompt,
-            local_home, list_local, remote_home, list_remote, mkdir_remote, rename_remote, delete_remote, transfer, cancel_transfer])
+            local_home, list_local, remote_home, list_remote, mkdir_remote, rename_remote, delete_remote, transfer, cancel_transfer,
+            export_backup, inspect_backup, open_backup, apply_backup, discard_backup])
         .build(tauri::generate_context!())
         .expect("gagal membuka aplikasi")
         .run(|h, e| if let tauri::RunEvent::Exit = e { h.state::<App>().sessions.close_all() });

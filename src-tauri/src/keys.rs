@@ -35,6 +35,13 @@ impl Keychain {
         }
     }
     pub fn add(&mut self, k: Key) -> Result<(), String> { let mut n = self.keys.clone(); n.push(k); self.commit(n) }
+    /// Dipakai impor: menimpa key dengan id yang sama, sisanya ditambahkan.
+    pub fn put(&mut self, items: Vec<Key>) -> Result<(), String> {
+        let mut n = self.keys.clone();
+        for k in items { match n.iter_mut().find(|x| x.id == k.id) { Some(x) => *x = k, None => n.push(k) } }
+        self.commit(n)
+    }
+    pub fn restore(&mut self, old: Vec<Key>) -> Result<(), String> { self.commit(old) }
     pub fn update(&mut self, id: &str, name: &str, cert: (String, String)) -> Result<(), String> {
         let name = name.trim();
         if name.is_empty() { return Err("Nama key wajib diisi".into()) }

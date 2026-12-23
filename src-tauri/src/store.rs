@@ -88,9 +88,11 @@ impl Store {
 /// Tulis ke file sementara lalu rename, supaya file lama tidak rusak kalau gagal di tengah.
 pub(crate) fn write_private(path: &Path, data: &[u8]) -> std::io::Result<()> {
     if let Some(d) = path.parent() { fs::create_dir_all(d)? }
-    let tmp = path.with_extension("tmp");
-    let mut f = fs::OpenOptions::new().write(true).create(true).truncate(true).mode(0o600).open(&tmp)?;
-    f.write_all(data)?;
-    f.sync_all()?;
-    fs::rename(tmp, path)
+    replace_with(path, &path.with_extension("tmp"), data)
+}
+pub(crate) fn replace_with(path: &Path, tmp: &Path, data: &[u8]) -> std::io::Result<()> {
+    let mut f = fs::OpenOptions::new().write(true).create(true).truncate(true).mode(0o600).open(tmp)?;
+    let done = f.write_all(data).and_then(|_| f.sync_all()).and_then(|_| fs::rename(tmp, path));
+    if done.is_err() { let _ = fs::remove_file(tmp); }
+    done
 }

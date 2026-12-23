@@ -2,10 +2,12 @@ import { listen } from "@tauri-apps/api/event";
 import { getCurrentWebview } from "@tauri-apps/api/webview";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { api, base, blank, score, size, type Key, type Prompt, type Server, type TempestEvent, type Transfer } from "./api";
+import { ExportDialog, ImportDialog } from "./Backup";
 import { PromptDialog, ServerForm, SettingsDialog } from "./Dialogs";
 import Files from "./Files";
 import { ApplyDialog, KeyDialog, KeychainPage } from "./Keychain";
 import { loadSettings, storeSettings } from "./settings";
+import { Arrived } from "./Slime";
 import { Connecting, Ended, readEnding, type Closed } from "./Status";
 import Terminal from "./Terminal";
 import { Icon, IconButton, Modal } from "./ui";
@@ -22,6 +24,7 @@ export default function App() {
   const [editing, setEditing] = useState<Server | null>(null);
   const [settings, setSettings] = useState(loadSettings);
   const [setting, setSetting] = useState(false);
+  const [backup, setBackup] = useState<"export" | "import" | null>(null);
   const [keys, setKeys] = useState<Key[]>([]);
   const [keychain, setKeychain] = useState(false);
   const [keyForm, setKeyForm] = useState<Key | "new" | null>(null);
@@ -207,6 +210,7 @@ export default function App() {
               <Terminal key={t.session} session={t.session} serverId={t.server.id} active={t === current} screens={screens.current} settings={settings}
                 onError={e => { const k = /KEY_PERMISSION:(.*)/.exec(e)?.[1]; patchTab(t.session, { state: "closed", fixKey: k, closed: { kind: k ? "denied" : "failed", text: k ? `File key ${k} bisa dibaca user lain, jadi SSH akan menolaknya.` : e } }); }} />
               {t.state === "connecting" && <Connecting key={t.session} server={t.server} waiting={prompt?.session === t.session} onCancel={() => closeTab(t.key)} />}
+              {t.state === "ready" && <Arrived key={"in" + t.session} />}
               {t.state === "closed" && t.closed && <Ended key={t.session} server={t.server} closed={t.closed} fix={!!t.fixKey} onReconnect={() => reconnect(t)} onClose={() => closeTab(t.key)} onEdit={() => setEditing(servers.find(s => s.id === t.server.id) ?? null)}
                 onFix={() => api.fixKey(t.fixKey!).then(() => reconnect(t)).catch(e => patchTab(t.session, { closed: { kind: "failed", text: String(e) } }))} />}
             </div>
@@ -238,7 +242,9 @@ export default function App() {
       {editing && <ServerForm key={editing.id} initial={editing} servers={servers} keys={keys} onClose={() => setEditing(null)} onSaved={() => { setEditing(null); reload(); }} onDelete={remove} />}
       {keyForm && <KeyDialog initial={keyForm === "new" ? undefined : keyForm} onClose={() => setKeyForm(null)} onSaved={k => { setKeyForm(null); if (k) setApplying(k); reload(); }} />}
       {applying && <ApplyDialog key={applying.id} target={applying} keys={keys} servers={servers} onClose={() => setApplying(null)} onSaved={n => { setApplying(null); setNotice(n ? `Key dipakai di ${n} server. Berlaku saat konek berikutnya.` : "Key ini tidak dipakai server mana pun."); reload(); }} />}
-      {setting && <SettingsDialog initial={settings} onClose={() => setSetting(false)} onSave={s => { storeSettings(s); setSettings(s); setSetting(false); }} />}
+      {setting && <SettingsDialog initial={settings} onClose={() => setSetting(false)} onSave={s => { storeSettings(s); setSettings(s); setSetting(false); }} onBackup={k => { setSetting(false); setBackup(k); }} />}
+      {backup === "export" && <ExportDialog settings={settings} onClose={() => setBackup(null)} />}
+      {backup === "import" && <ImportDialog settings={settings} onClose={() => setBackup(null)} onDone={s => { if (s) { storeSettings(s); setSettings(s); } reload(); }} />}
       {prompt && <PromptDialog key={prompt.id} prompt={prompt} server={tabs.find(t => t.session === prompt.session)?.server} onAnswer={(v, save) => {
         const s = tabs.find(t => t.session === prompt.session)?.server;
         if (s && (prompt.kind === "password" || prompt.kind === "passphrase")) {

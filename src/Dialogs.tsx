@@ -2,7 +2,7 @@ import { open } from "@tauri-apps/plugin-dialog";
 import { useState } from "react";
 import { api, parseSsh, type Key, type Prompt, type Server } from "./api";
 import { clean, defaults, type Settings } from "./settings";
-import { Modal } from "./ui";
+import { Icon, Modal } from "./ui";
 
 export function ServerForm({ initial, servers, keys, onClose, onSaved, onDelete }: { initial: Server; servers: Server[]; keys: Key[]; onClose: () => void; onSaved: () => void; onDelete: (s: Server) => void }) {
   const [s, setS] = useState(initial);
@@ -60,9 +60,10 @@ export function ServerForm({ initial, servers, keys, onClose, onSaved, onDelete 
   );
 }
 
-export function SettingsDialog({ initial, onClose, onSave }: { initial: Settings; onClose: () => void; onSave: (s: Settings) => void }) {
+export function SettingsDialog({ initial, onClose, onSave, onBackup }: { initial: Settings; onClose: () => void; onSave: (s: Settings) => void; onBackup: (kind: "export" | "import") => void }) {
   const [s, setS] = useState(initial);
   const set = (p: Partial<Settings>) => setS(o => ({ ...o, ...p }));
+  const dirty = JSON.stringify(s) !== JSON.stringify(initial);
   const check = (key: "blink" | "copyOnSelect" | "showHidden", text: string) => <label className="check"><input type="checkbox" checked={s[key]} onChange={e => set({ [key]: e.target.checked })} />{text}</label>;
   return (
     <Modal title="Setting" onClose={onClose} onSubmit={() => onSave(clean(s))} footer={<><button type="button" onClick={() => setS(defaults)}>Kembalikan bawaan</button><span className="grow" /><button type="button" onClick={onClose}>Batal</button><button className="primary">Simpan</button></>}>
@@ -80,6 +81,12 @@ export function SettingsDialog({ initial, onClose, onSave }: { initial: Settings
       <div className="cols">
         <label>User bawaan<input value={s.defaultUser} placeholder="root" onChange={e => set({ defaultUser: e.target.value })} /></label>
         <label className="short">Port bawaan<input type="number" min={1} max={65535} required value={s.defaultPort || ""} onChange={e => set({ defaultPort: Number(e.target.value) })} /></label>
+      </div>
+      <h3>Pindahkan data</h3>
+      <div className="move-data">
+        <button type="button" disabled={dirty} onClick={() => onBackup("export")}><Icon n="up" />Ekspor</button>
+        <button type="button" disabled={dirty} onClick={() => onBackup("import")}><Icon n="down" />Impor</button>
+        <span className="dim">{dirty ? "Simpan dulu perubahan setting di atas." : "Semua server, Keychain, dan setting dalam satu file."}</span>
       </div>
     </Modal>
   );

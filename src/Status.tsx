@@ -1,17 +1,18 @@
 import { useEffect, useState } from "react";
 import type { Server } from "./api";
+import { Scene, type SceneKind } from "./Slime";
 import { Icon, type IconName } from "./ui";
 
 export type Ending = "ended" | "lost" | "denied" | "unreachable" | "changed" | "failed";
 export interface Closed { kind: Ending; text: string; detail?: string; lasted?: number }
 
-const looks: Record<Ending, { title: string; icon: IconName; tone: "calm" | "warn" | "bad" }> = {
-  ended: { title: "Sesi berakhir", icon: "check", tone: "calm" },
-  lost: { title: "Koneksi terputus", icon: "unplug", tone: "warn" },
-  denied: { title: "Login ditolak", icon: "key", tone: "bad" },
-  unreachable: { title: "Server tidak terjangkau", icon: "unplug", tone: "warn" },
-  changed: { title: "Identitas server berubah", icon: "alert", tone: "bad" },
-  failed: { title: "Gagal tersambung", icon: "alert", tone: "bad" },
+const looks: Record<Ending, { title: string; icon: IconName; tone: "calm" | "warn" | "bad"; scene: SceneKind }> = {
+  ended: { title: "Sesi berakhir", icon: "check", tone: "calm", scene: "sleep" },
+  lost: { title: "Koneksi terputus", icon: "unplug", tone: "warn", scene: "lost" },
+  denied: { title: "Login ditolak", icon: "key", tone: "bad", scene: "door" },
+  unreachable: { title: "Server tidak terjangkau", icon: "unplug", tone: "warn", scene: "wall" },
+  changed: { title: "Identitas server berubah", icon: "alert", tone: "bad", scene: "wary" },
+  failed: { title: "Gagal tersambung", icon: "alert", tone: "bad", scene: "lost" },
 };
 
 const span = (ms: number) => {
@@ -38,11 +39,7 @@ export function Connecting({ server, waiting, onCancel }: { server: Server; wait
   useEffect(() => { const t = setInterval(() => setSec(s => s + 1), 1000); return () => clearInterval(t); }, []);
   return (
     <div className={"status connecting" + (waiting ? " waiting" : "")} role="status">
-      <div className="link" aria-hidden>
-        <span className="node"><Icon n="laptop" size={26} /></span>
-        <span className="wire"><i /><i /><i /></span>
-        <span className="node far"><Icon n="server" size={26} /></span>
-      </div>
+      <Scene kind={waiting ? "wait" : "travel"} />
       <h1>{waiting ? "Menunggu jawaban" : "Menyambungkan"}</h1>
       <p className="to"><b>{server.name}</b>{server.production && <em className="prod">PROD</em>}<code>{server.user}@{server.host}:{server.port}</code></p>
       <p className="tip">{waiting ? "Isi dialog yang muncul untuk melanjutkan." : sec >= 6 ? `Sudah ${sec} detik. VPN sudah menyala belum?` : "Membuka jalur terenkripsi"}</p>
@@ -56,7 +53,7 @@ export function Ended({ server, closed, fix, onReconnect, onFix, onEdit, onClose
 }) {
   // Sesi yang sempat jalan punya output yang mungkin masih mau dibaca.
   const [peek, setPeek] = useState(false);
-  const { title, icon, tone } = looks[closed.kind];
+  const { title, icon, tone, scene } = looks[closed.kind];
   const ran = closed.kind === "ended" || closed.kind === "lost";
   const main = fix ? <button className="primary" onClick={onFix}>Perbaiki izin dan sambungkan</button> : <button className="primary" onClick={onReconnect}><Icon n="refresh" />Sambungkan lagi</button>;
   if (peek) return (
@@ -65,7 +62,7 @@ export function Ended({ server, closed, fix, onReconnect, onFix, onEdit, onClose
   return (
     <div className={`status ended ${tone}` + (ran ? " over" : "")} role="status">
       <div className="card">
-        <span className="mark"><Icon n={icon} size={28} /></span>
+        <Scene kind={scene} />
         <h1>{title}</h1>
         <p className="to"><b>{server.name}</b>{server.production && <em className="prod">PROD</em>}<code>{server.user}@{server.host}:{server.port}</code></p>
         <p className="tip">{closed.text}{closed.lasted !== undefined && ` Tersambung selama ${span(closed.lasted)}.`}</p>

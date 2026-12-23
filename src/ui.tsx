@@ -8,6 +8,7 @@ const paths = {
   settings: "M4 7h9M17 7h3M4 17h3M11 17h9M15 5v4M9 15v4", chev: "M9 6l6 6-6 6", files: "M4 5h7v14H4zM13 5h7v14h-7z", key: "M8 11a4.5 4.5 0 1 0 0 9 4.5 4.5 0 0 0 0-9zM11.2 12.3L20 3.5M15.5 8l3.5 3.5",
   cert: "M12 3a6 6 0 1 0 0 12 6 6 0 0 0 0-12zM8.5 14L7 21l5-2.5L17 21l-1.5-7", drop: "M12 4v10M8 10.5l4 4 4-4M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3",
   laptop: "M5 5h14v10H5zM2.5 19h19", check: "M5 12.5l4.5 4.5L19 7.5", alert: "M12 4l9 16H3zM12 10v4.5M12 17.2v.1", unplug: "M9 3v4M15 3v4M7 7h10v3a5 5 0 0 1-10 0zM12 15v2M12 20v1", sidebar: "M4 5h16v14H4zM9.5 5v14",
+  lock: "M6 11h12v9H6zM8.5 11V8a3.5 3.5 0 0 1 7 0v3M12 14.5v2.5",
   server: "M4 5h16v6H4zM4 13h16v6H4zM8 8h.01M8 16h.01", copy: "M9 9h11v11H9zM15 9V4H4v11h5",
 } as const;
 export type IconName = keyof typeof paths;

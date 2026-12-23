@@ -1,4 +1,4 @@
-import { invoke } from "@tauri-apps/api/core";
+import { Channel, invoke } from "@tauri-apps/api/core";
 
 export interface Server {
   id: string; name: string; group: string; host: string; port: number; user: string;
@@ -18,6 +18,13 @@ export type TempestEvent =
   | { type: "closed"; session: string; code: number; connected: boolean }
   | ({ type: "prompt" } & Prompt)
   | ({ type: "transfer" } & Transfer);
+
+export interface BackupInfo { encrypted: boolean; app: string; exportedAt: number }
+export interface Exported { path: string; servers: number; keys: number; warnings: string[] }
+export interface PreviewItem { id: string; status: "new" | "same" | "conflict"; name: string; detail: string; group: string; production: boolean; oldName: string; diffs: { field: string; old: string; new: string }[] }
+export interface Preview { servers: PreviewItem[]; keys: PreviewItem[]; settings: unknown; warnings: string[] }
+export interface Progress { done: number; total: number; label: string }
+export interface Summary { added: number; replaced: number; kept: number; same: number }
 
 export const blank: Server = { id: "", name: "", group: "", host: "", port: 22, user: "", auth: "password", keyId: "", keyPath: "", tags: [], note: "", production: false, favorite: false, lastUsed: 0 };
 
@@ -43,6 +50,11 @@ export const api = {
   rename: (session: string, from: string, to: string) => invoke<void>("rename_remote", { session, from, to }),
   deleteRemote: (session: string, path: string) => invoke<void>("delete_remote", { session, path }),
   transfer: (id: string, session: string, upload: boolean, from: string, toDir: string) => invoke<void>("transfer", { id, session, upload, from, toDir }),
+  exportBackup: (path: string, password: string | null, settings: unknown) => invoke<Exported>("export_backup", { path, password, settings }),
+  inspectBackup: (path: string) => invoke<BackupInfo>("inspect_backup", { path }),
+  openBackup: (path: string, password: string) => invoke<Preview>("open_backup", { path, password }),
+  applyBackup: (replace: string[], onProgress: (p: Progress) => void) => { const progress = new Channel<Progress>(); progress.onmessage = onProgress; return invoke<Summary>("apply_backup", { replace, progress }); },
+  discardBackup: () => invoke<void>("discard_backup"),
   cancelTransfer: (id: string) => invoke<void>("cancel_transfer", { id }),
 };
 

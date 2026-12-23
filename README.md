@@ -169,6 +169,26 @@ Kalau memakai **Buat baru**, salin **Public key** dari kartunya ke `~/.ssh/autho
 
 Ukuran font, bentuk kursor, riwayat baris, salin otomatis, file tersembunyi, serta user dan port bawaan untuk server baru. Perubahan langsung berlaku di terminal yang terbuka.
 
+### Ekspor dan impor
+
+Buka **Setting**, lalu pilih **Ekspor** atau **Impor** untuk memindahkan data ke komputer lain. Semuanya masuk ke satu file `.json`.
+
+![Dialog impor saat ada data dobel](docs/gambar/impor.png)
+
+| Pilihan ekspor | Isi | Perlindungan |
+|---|---|---|
+| Semua data | Server, password, Keychain, dan setting | Seluruh isi file dienkripsi dengan password ekspor |
+| Tanpa data rahasia | Daftar server dan setting | Tidak dienkripsi, alamat server bisa dibaca |
+
+Saat impor, seluruh isi file diperiksa dulu sebelum ada yang berubah:
+
+- **Server dianggap sama** kalau host, port, dan user-nya sama. **Key dianggap sama** kalau sidik jarinya sama.
+- Data yang isinya beda ditampilkan berdampingan, lalu dipilih **Pertahankan** atau **Ganti** satu per satu. Bawaannya Pertahankan.
+- Data yang sudah persis sama dilewati.
+- Kalau penyimpanan gagal di tengah, semua dikembalikan seperti semula.
+
+Password ekspor tidak disimpan di mana pun. Kalau lupa, file itu tidak bisa dibuka lagi. File `.pem` yang dipakai langsung dari disk, bukan lewat Keychain, tidak ikut diekspor.
+
 ## Pintasan keyboard
 
 | Tombol | Fungsi |
@@ -191,6 +211,7 @@ Ukuran font, bentuk kursor, riwayat baris, salin otomatis, file tersembunyi, ser
 |---|---|
 | Daftar server | `~/.config/tempest-ssh/servers.json` |
 | Nama key, sidik jari, public key, certificate | `~/.config/tempest-ssh/keys.json` |
+| File ekspor | Lokasi yang dipilih sendiri. Dienkripsi dengan Argon2id dan XChaCha20-Poly1305 kalau berisi data rahasia |
 | Password, private key, passphrase | Keyring, dengan nama layanan `tempest-ssh` |
 | Identitas server | `~/.ssh/known_hosts`, sama dengan `ssh` biasa |
 
@@ -199,7 +220,7 @@ Ukuran font, bentuk kursor, riwayat baris, salin otomatis, file tersembunyi, ser
 - Password tersimpan hanya diberikan kalau pertanyaannya memang untuk `user@host` server tersebut, dan hanya sekali. Setelah itu aplikasi bertanya ke pengguna.
 - Private key dari Keychain ditulis ke folder runtime (`$XDG_RUNTIME_DIR`) saat login, lalu dihapus setelah tersambung.
 
-**Cadangan.** Menyalin folder `~/.config/tempest-ssh` hanya mencadangkan daftarnya. Simpan sendiri file `.pem` aslinya, karena private key tidak bisa diekspor dari aplikasi.
+**Cadangan.** Menyalin folder `~/.config/tempest-ssh` hanya mencadangkan daftarnya. Simpan sendiri file `.pem` aslinya, karena private key tidak bisa dilihat lagi dari aplikasi. Untuk memindahkan semuanya sekaligus, pakai [Ekspor](#ekspor-dan-impor).
 
 ## Mengatasi masalah
 
@@ -280,6 +301,8 @@ Tiap tab menjalankan satu proses `ssh` di dalam PTY dengan `ControlMaster`. Pane
 | `src/Keychain.tsx` | Halaman Keychain |
 | `src/Status.tsx` | Layar menyambungkan dan terputus |
 | `src/Dialogs.tsx` | Form server, setting, dan pertanyaan login |
+| `src/Backup.tsx`, `src-tauri/src/backup.rs` | Ekspor, impor, enkripsi file, dan pencocokan data dobel |
+| `src/Slime.tsx` | Animasi slime |
 | `src/settings.ts` | Nilai bawaan dan penyimpanan setting |
 
 ## Lisensi
