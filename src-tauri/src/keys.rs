@@ -1,7 +1,7 @@
 //! Keychain: data umum key ada di keys.json, isi private key dan passphrase di keyring.
-use crate::{askpass, secrets, store::write_private};
+use crate::{askpass, platform, secrets, store::write_private};
 use serde::{Deserialize, Serialize};
-use std::{fs, io::Write, os::unix::fs::OpenOptionsExt, path::{Path, PathBuf}, process::{Command, Stdio}};
+use std::{fs, io::Write, path::{Path, PathBuf}, process::Stdio};
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
@@ -87,7 +87,7 @@ pub fn normalize(text: &str) -> Result<String, String> {
 
 pub fn write_temp(path: &Path, text: &str) -> Result<(), String> {
     let _ = fs::remove_file(path);
-    fs::OpenOptions::new().write(true).create_new(true).mode(0o600).open(path).and_then(|mut f| f.write_all(text.as_bytes())).map_err(|e| format!("Gagal menyiapkan key: {e}"))
+    platform::create_private(path, true).and_then(|mut f| f.write_all(text.as_bytes())).map_err(|e| format!("Gagal menyiapkan key: {e}"))
 }
 
 pub fn remove_temp(key: &Path) { let _ = fs::remove_file(key); let _ = fs::remove_file(cert_path(key)); }
@@ -96,7 +96,7 @@ struct Temp(PathBuf);
 impl Drop for Temp { fn drop(&mut self) { let _ = fs::remove_file(&self.0); } }
 
 fn keygen(args: &[&str], file: &Path, exe: &Path, passphrase: &str) -> Result<String, String> {
-    let o = Command::new("ssh-keygen").args(args).arg("-f").arg(file).env("LC_ALL", "C")
+    let o = platform::command(platform::ssh_keygen()).args(args).arg("-f").arg(file).env("LC_ALL", "C")
         .env("SSH_ASKPASS", exe).env("SSH_ASKPASS_REQUIRE", "force").env(askpass::ENV_ANSWER, passphrase)
         .stdin(Stdio::null()).output().map_err(|e| format!("ssh-keygen: {e}"))?;
     if o.status.success() { Ok(String::from_utf8_lossy(&o.stdout).trim().into()) } else { Err(String::from_utf8_lossy(&o.stderr).trim().into()) }

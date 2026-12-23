@@ -1,4 +1,5 @@
 # Membuat rilis saat tag versi dikirim, misalnya: git tag v0.1.0 && git push origin v0.1.0
+# Paket Linux dan installer Windows di-build terpisah. Rilis baru diterbitkan kalau keduanya berhasil.
 name: Rilis
 
 on:
@@ -45,14 +46,84 @@ jobs:
         env:
           APPIMAGE_EXTRACT_AND_RUN: 1
 
-      - name: Terbitkan rilis
-        env:
-          GH_TOKEN: ${{ github.token }}
+      - name: Kumpulkan paket
         run: |
           mkdir rilis
           find src-tauri/target/release/bundle -maxdepth 2 -type f \( -name '*.deb' -o -name '*.rpm' -o -name '*.AppImage' \) -exec cp {} rilis/ \;
           cd rilis
           for f in *" "*; do [ -e "$f" ] && mv "$f" "${f// /-}"; done
           [ "$(ls | wc -l)" = 3 ] || { ls; echo "::error::Jumlah paket tidak lengkap"; exit 1; }
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: linux
+          path: rilis/*
+          if-no-files-found: error
+
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 45
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Cocokkan tag dengan versi aplikasi
+        run: |
+          for v in "$(jq -r .version src-tauri/tauri.conf.json)" "$(jq -r .version package.json)" "$(sed -n 's/^version = "\(.*\)"/\1/p' src-tauri/Cargo.toml | head -1)"; do
+            [ "v$v" = "$GITHUB_REF_NAME" ] || { echo "::error::Tag $GITHUB_REF_NAME tidak sama dengan versi $v"; exit 1; }
+          done
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+
+      - name: Pasang Rust
+        run: |
+          rustup toolchain install stable --profile minimal
+          rustup default stable
+
+      - run: npm ci
+
+      - name: Tes unit
+        run: |
+          npm run build
+          cargo test --release --locked --lib --manifest-path src-tauri/Cargo.toml
+
+      - name: Build installer
+        run: npm run tauri build -- --bundles nsis
+
+      - name: Kumpulkan installer
+        run: |
+          mkdir rilis
+          find src-tauri/target/release/bundle/nsis -maxdepth 1 -type f -name '*-setup.exe' -exec cp {} rilis/ \;
+          cd rilis
+          for f in *" "*; do [ -e "$f" ] && mv "$f" "${f// /-}"; done
+          [ "$(ls | wc -l)" = 1 ] || { ls; echo "::error::Installer tidak ditemukan"; exit 1; }
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: windows
+          path: rilis/*
+          if-no-files-found: error
+
+  rilis:
+    needs: [linux, windows]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          path: rilis
+          merge-multiple: true
+
+      - name: Terbitkan rilis
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd rilis
+          [ "$(ls | wc -l)" = 4 ] || { ls; echo "::error::Jumlah paket tidak lengkap"; exit 1; }
           sha256sum * > SHA256SUMS
+          cat SHA256SUMS
           gh release create "$GITHUB_REF_NAME" * --repo "$GITHUB_REPOSITORY" --verify-tag --title "Tempest SSH $GITHUB_REF_NAME" --generate-notes

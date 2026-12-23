@@ -1,6 +1,6 @@
 import { open, save } from "@tauri-apps/plugin-dialog";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { api, base, type BackupInfo, type Exported, type Preview, type PreviewItem, type Progress, type Summary } from "./api";
+import { api, localPaths, type BackupInfo, type Exported, type Preview, type PreviewItem, type Progress, type Summary } from "./api";
 import { readSettings, type Settings } from "./settings";
 import { Scene } from "./Slime";
 import { Icon, Modal } from "./ui";
@@ -117,7 +117,7 @@ export function ImportDialog({ settings, onClose, onDone }: { settings: Settings
   if (step === "password") return (
     <Modal title="File ini terkunci" onClose={onClose} onSubmit={() => pw && read(path, pw)} footer={<><button type="button" onClick={pick}>Pilih file lain</button><span className="grow" />{cancel}<button className="primary" disabled={!pw}>Buka</button></>}>
       <div className="say small"><Scene kind="door" key={error} /></div>
-      <p><b>{base(path)}</b>{info && info.exportedAt > 0 && <span className="dim">, diekspor {at(info.exportedAt)}</span>}</p>
+      <p><b>{localPaths.base(path)}</b>{info && info.exportedAt > 0 && <span className="dim">, diekspor {at(info.exportedAt)}</span>}</p>
       {error && <div className="error" role="alert">{error}</div>}
       <label>Password ekspor<input type="password" autoFocus autoComplete="off" value={pw} onChange={e => setPw(e.target.value)} /></label>
     </Modal>
@@ -133,7 +133,7 @@ export function ImportDialog({ settings, onClose, onDone }: { settings: Settings
   }
   if (step === "bad") return (
     <Modal title="Impor tidak bisa dilanjutkan" onClose={onClose} onSubmit={pick} footer={<><span className="grow" /><button type="button" onClick={onClose}>Tutup</button><button className="primary" autoFocus>Pilih file lain</button></>}>
-      <div className="say" role="alert"><Scene kind="sad" /><h3>{error}</h3><p className="dim">{path && <><b>{base(path)}</b><br /></>}Data di aplikasi ini tetap seperti sebelumnya.</p></div>
+      <div className="say" role="alert"><Scene kind="sad" /><h3>{error}</h3><p className="dim">{path && <><b>{localPaths.base(path)}</b><br /></>}Data di aplikasi ini tetap seperti sebelumnya.</p></div>
     </Modal>
   );
   if (step === "done" && sum) return (

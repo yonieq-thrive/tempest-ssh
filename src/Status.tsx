@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import type { Server } from "./api";
+import { knownHosts, type Server } from "./api";
 import { Scene, type SceneKind } from "./Slime";
 import { Icon, type IconName } from "./ui";
 
@@ -28,7 +28,7 @@ export function readEnding(screen: string, connected: boolean, code: number, sin
     return { kind: "lost", text: "Jaringan atau VPN mungkin sempat putus. Program yang tadi berjalan di terminal ini bisa ikut berhenti.", lasted };
   }
   const detail = screen.split("\n").map(l => l.trim()).filter(l => l && !/^(Warning: Permanently added|@+$)/.test(l)).at(-1)?.slice(0, 240);
-  if (/HOST IDENTIFICATION HAS CHANGED/.test(screen)) return { kind: "changed", text: "Bisa karena server diinstal ulang, bisa juga koneksi disadap. Pastikan dulu ke admin sebelum menghapus kunci lamanya dari ~/.ssh/known_hosts." };
+  if (/HOST IDENTIFICATION HAS CHANGED/.test(screen)) return { kind: "changed", text: `Bisa karena server diinstal ulang, bisa juga koneksi disadap. Pastikan dulu ke admin sebelum menghapus kunci lamanya dari ${knownHosts}.` };
   if (/Permission denied|Too many authentication/i.test(screen)) return { kind: "denied", text: "Cek user, password, atau key yang dipakai server ini.", detail };
   if (/timed out|refused|No route|unreachable|resolve hostname|Connection (closed|reset)/i.test(screen)) return { kind: "unreachable", text: "VPN sudah menyala belum? Cek juga host dan port-nya.", detail };
   return { kind: "failed", text: "Sambungan dibatalkan atau gagal.", detail };

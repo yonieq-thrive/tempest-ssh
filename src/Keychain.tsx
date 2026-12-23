@@ -2,7 +2,7 @@ import { writeText } from "@tauri-apps/plugin-clipboard-manager";
 import { open } from "@tauri-apps/plugin-dialog";
 import { getCurrentWebview } from "@tauri-apps/api/webview";
 import { useEffect, useRef, useState } from "react";
-import { api, score, type Key, type Server } from "./api";
+import { api, score, vault, type Key, type Server } from "./api";
 import { Icon, IconButton, Modal } from "./ui";
 
 const expired = (k: Key) => !!k.certUntil && new Date(k.certUntil).getTime() < Date.now();
@@ -21,7 +21,7 @@ export function KeychainPage({ keys, servers, onAdd, onApply, onEdit, onDelete, 
       </header>
       {!keys.length && <div className="empty">
         <h1>Belum ada key</h1>
-        <p>Tempel isi file .pem, pilih filenya, atau buat key baru.<br />Isinya disimpan terenkripsi di keyring laptop.</p>
+        <p>Tempel isi file .pem, pilih filenya, atau buat key baru.<br />Isinya disimpan terenkripsi di {vault} laptop.</p>
         <div><button className="primary" onClick={onAdd}><Icon n="plus" />Tambah key</button></div>
       </div>}
       <div className="keys">

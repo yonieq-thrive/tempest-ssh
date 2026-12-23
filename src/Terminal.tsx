@@ -23,7 +23,7 @@ export default function Terminal({ session, serverId, active, onError, screens, 
   const copyRef = useRef(settings.copyOnSelect); copyRef.current = settings.copyOnSelect;
 
   useEffect(() => {
-    const term = new Xterm({ theme, fontFamily: '"JetBrains Mono", "Hack", "DejaVu Sans Mono", monospace', ...look(settings) });
+    const term = new Xterm({ theme, fontFamily: '"JetBrains Mono", "Hack", "DejaVu Sans Mono", "Cascadia Mono", Consolas, monospace', ...look(settings) });
     const fit = new FitAddon();
     term.loadAddon(fit);
     term.open(box.current!);

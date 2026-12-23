@@ -1,6 +1,6 @@
 import { open } from "@tauri-apps/plugin-dialog";
 import { useState } from "react";
-import { api, parseSsh, type Key, type Prompt, type Server } from "./api";
+import { api, parseSsh, vault, windows, type Key, type Prompt, type Server } from "./api";
 import { clean, defaults, type Settings } from "./settings";
 import { Icon, Modal } from "./ui";
 
@@ -51,7 +51,7 @@ export function ServerForm({ initial, servers, keys, onClose, onSaved, onDelete 
         : <>
           {keys.length > 0 && <label>Key<select required value={useFile ? "file" : s.keyId} onChange={e => { const f = e.target.value === "file"; setUseFile(f); set({ keyId: f ? "" : e.target.value }); }}>
             <option value="" disabled>Pilih dari Keychain</option>{keys.map(k => <option key={k.id} value={k.id}>{k.name} ({k.kind})</option>)}<option value="file">File di laptop…</option></select></label>}
-          {useFile && <label>File key<span className="with"><input required value={s.keyPath} placeholder="~/.ssh/server.pem" onChange={e => set({ keyPath: e.target.value })} /><button type="button" onClick={browse}>Pilih…</button></span></label>}</>}
+          {useFile && <label>File key<span className="with"><input required value={s.keyPath} placeholder={windows ? "~\\.ssh\\server.pem" : "~/.ssh/server.pem"} onChange={e => set({ keyPath: e.target.value })} /><button type="button" onClick={browse}>Pilih…</button></span></label>}</>}
       <label>Label, pisahkan dengan koma<input value={tags} placeholder="database, staging" onChange={e => setTags(e.target.value)} /></label>
       <label>Catatan<textarea rows={2} value={s.note} placeholder="Lokasi log, cara restart service, dan lainnya" onChange={e => set({ note: e.target.value })} /></label>
       <label className="check"><input type="checkbox" checked={s.production} onChange={e => set({ production: e.target.checked })} />Server production (tab diberi warna merah)</label>
@@ -107,7 +107,7 @@ export function PromptDialog({ prompt, server, onAnswer }: { prompt: Prompt; ser
     <Modal title={phrase ? "Key ini terkunci" : pw ? `Password ${server?.name ?? ""}` : "Server meminta jawaban"} onClose={cancel} onSubmit={() => onAnswer(value, pw && save)} footer={<><span className="grow" /><button type="button" onClick={cancel}>Batal</button><button className="primary">Sambungkan</button></>}>
       {prompt.retry && <div className="error" role="alert">{phrase ? "Passphrase sebelumnya salah atau belum tersimpan." : "Password sebelumnya ditolak server atau belum tersimpan."} Masukkan yang benar.</div>}
       <label>{phrase ? `Passphrase key untuk ${server?.name ?? "server ini"}` : prompt.text.trim()}<input type="password" autoComplete="off" autoFocus value={value} onChange={e => setValue(e.target.value)} /></label>
-      {pw && <label className="check"><input type="checkbox" checked={save} onChange={e => setSave(e.target.checked)} />Simpan di keyring setelah berhasil masuk</label>}
+      {pw && <label className="check"><input type="checkbox" checked={save} onChange={e => setSave(e.target.checked)} />Simpan di {vault} setelah berhasil masuk</label>}
     </Modal>
   );
 }

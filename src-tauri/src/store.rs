@@ -1,6 +1,7 @@
 //! Daftar server, disimpan sebagai JSON tanpa password.
 use serde::{Deserialize, Serialize};
-use std::{fs, io::Write, os::unix::fs::OpenOptionsExt, path::{Path, PathBuf}};
+use crate::platform;
+use std::{fs, io::Write, path::{Path, PathBuf}};
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
@@ -87,12 +88,38 @@ impl Store {
 
 /// Tulis ke file sementara lalu rename, supaya file lama tidak rusak kalau gagal di tengah.
 pub(crate) fn write_private(path: &Path, data: &[u8]) -> std::io::Result<()> {
-    if let Some(d) = path.parent() { fs::create_dir_all(d)? }
+    // Di Windows, folder profil bisa dibuka akun lain (misalnya software sandbox), jadi foldernya ikut dikunci.
+    if let Some(d) = path.parent() { if cfg!(windows) { platform::private_dir(d)? } else { fs::create_dir_all(d)? } }
     replace_with(path, &path.with_extension("tmp"), data)
 }
+/// Isi folder tujuan tidak diubah izinnya, jadi aman dipakai untuk lokasi pilihan user.
 pub(crate) fn replace_with(path: &Path, tmp: &Path, data: &[u8]) -> std::io::Result<()> {
-    let mut f = fs::OpenOptions::new().write(true).create(true).truncate(true).mode(0o600).open(tmp)?;
-    let done = f.write_all(data).and_then(|_| f.sync_all()).and_then(|_| fs::rename(tmp, path));
+    let done = (|| {
+        let mut f = platform::create_private(tmp, false)?;
+        f.write_all(data)?;
+        f.sync_all()?;
+        // Windows tidak bisa mengganti nama file yang masih terbuka.
+        drop(f);
+        fs::rename(tmp, path)
+    })();
     if done.is_err() { let _ = fs::remove_file(tmp); }
     done
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn saves_twice_and_reads_back() {
+        let dir = std::env::temp_dir().join(format!("tempest-store-{}", uuid::Uuid::new_v4()));
+        let path = dir.join("servers.json");
+        let s = Server { id: "a".into(), name: "A".into(), host: "10.0.0.5".into(), port: 22, user: "deploy".into(), ..Default::default() };
+        let mut st = Store::open(path.clone()).unwrap();
+        st.put(vec![s.clone()]).unwrap();
+        // Simpan kedua menimpa file yang sudah ada.
+        st.put(vec![Server { name: "B".into(), ..s }]).unwrap();
+        assert_eq!(Store::open(path.clone()).unwrap().list()[0].name, "B");
+        assert!(!path.with_extension("tmp").exists());
+        fs::remove_dir_all(dir).unwrap();
+    }
 }

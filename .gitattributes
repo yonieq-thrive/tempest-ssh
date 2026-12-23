@@ -1,0 +1,2 @@
+# Skrip shell harus tetap LF walau di-checkout di Windows.
+*.sh text eol=lf

@@ -1,6 +1,7 @@
 pub mod askpass;
 pub mod backup;
 pub mod keys;
+pub mod platform;
 pub mod secrets;
 pub mod session;
 pub mod sftp;
@@ -139,6 +140,10 @@ fn close_session(app: State<App>, id: String) { app.sessions.close(&id) }
 #[tauri::command]
 fn answer_prompt(app: State<App>, id: String, value: Option<String>) { app.sessions.answer_prompt(&id, value) }
 
+/// Dipanggil saat aplikasi dibuka: pesan yang jelas kalau ssh di laptop ini tidak bisa dipakai.
+#[tauri::command]
+async fn check_ssh() -> Option<String> { tauri::async_runtime::spawn_blocking(platform::ssh_problem).await.ok().flatten() }
+
 #[tauri::command]
 fn local_home() -> String { dirs::home_dir().unwrap_or_else(|| PathBuf::from("/")).display().to_string() }
 #[tauri::command]
@@ -197,11 +202,12 @@ async fn apply_backup(h: tauri::AppHandle, replace: std::collections::HashSet<St
 #[tauri::command]
 fn discard_backup(app: State<App>) { app.import.lock().unwrap().take(); }
 
-/// Folder socket per proses, jadi dua jendela aplikasi tidak saling mengganggu.
+/// Folder runtime per proses, jadi dua jendela aplikasi tidak saling mengganggu.
+/// Sisa sesi lama (misalnya key sementara setelah aplikasi crash) dibersihkan di sini.
 fn runtime_dir() -> PathBuf {
-    let base = dirs::runtime_dir().unwrap_or_else(std::env::temp_dir).join("tempest-ssh");
+    let base = platform::runtime_base();
     for e in std::fs::read_dir(&base).into_iter().flatten().flatten() {
-        if !PathBuf::from("/proc").join(e.file_name()).exists() { let _ = std::fs::remove_dir_all(e.path()); }
+        if !platform::alive(&e.file_name()) { let _ = std::fs::remove_dir_all(e.path()); }
     }
     base.join(std::process::id().to_string())
 }
@@ -222,7 +228,7 @@ pub fn run() {
             });
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![servers, save_servers, delete_server, save_password, keys, add_key, read_key_file, update_key, apply_key, delete_key, fix_key_permission,
+        .invoke_handler(tauri::generate_handler![check_ssh, servers, save_servers, delete_server, save_password, keys, add_key, read_key_file, update_key, apply_key, delete_key, fix_key_permission,
             open_session, write_session, ack_session, resize_session, close_session, answer_prompt,
             local_home, list_local, remote_home, list_remote, mkdir_remote, rename_remote, delete_remote, transfer, cancel_transfer,
             export_backup, inspect_backup, open_backup, apply_backup, discard_backup])

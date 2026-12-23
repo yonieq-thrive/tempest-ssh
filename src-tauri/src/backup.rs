@@ -64,7 +64,7 @@ pub fn collect(servers: Vec<Server>, keys: Vec<Key>, settings: Value, with_secre
             let (text, pass) = (get(&keys::secret_id(&k.id))?, get(&keys::passphrase_id(&k.id))?.unwrap_or_default());
             match text {
                 Some(private) if !k.encrypted || !pass.is_empty() => { s.keys.insert(k.id.clone(), KeySecret { private, passphrase: pass }); }
-                _ => warnings.push(format!("Isi key \"{}\" tidak ditemukan lengkap di keyring, jadi tidak ikut diekspor.", k.name)),
+                _ => warnings.push(format!("Isi key \"{}\" tidak ditemukan lengkap di {}, jadi tidak ikut diekspor.", k.name, secrets::PLACE)),
             }
         }
     }
@@ -348,7 +348,7 @@ pub fn apply(plan: Plan, replace: &HashSet<String>, store: &Mutex<Store>, keycha
     });
     if let Err(e) = result {
         let failed = undo.iter().rev().filter(|(id, old)| match old { Some(v) => secrets::set(id, v), None => secrets::delete(id) }.is_err()).count();
-        return Err(if failed == 0 { format!("{e}. Semua data dikembalikan seperti semula.") } else { format!("{e}. {failed} data di keyring gagal dikembalikan, jadi cek lagi password server yang dobel.") });
+        return Err(if failed == 0 { format!("{e}. Semua data dikembalikan seperti semula.") } else { format!("{e}. {failed} data di {} gagal dikembalikan, jadi cek lagi password server yang dobel.", secrets::PLACE) });
     }
     tell(Progress { done: total, total, label: String::new() });
     Ok(sum)

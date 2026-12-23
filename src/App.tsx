@@ -1,7 +1,7 @@
 import { listen } from "@tauri-apps/api/event";
 import { getCurrentWebview } from "@tauri-apps/api/webview";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { api, base, blank, score, size, type Key, type Prompt, type Server, type TempestEvent, type Transfer } from "./api";
+import { api, blank, localPaths, vault, remotePaths, score, size, type Key, type Prompt, type Server, type TempestEvent, type Transfer } from "./api";
 import { ExportDialog, ImportDialog } from "./Backup";
 import { PromptDialog, ServerForm, SettingsDialog } from "./Dialogs";
 import Files from "./Files";
@@ -35,6 +35,8 @@ export default function App() {
   const [question, setQuestion] = useState<Question | null>(null);
   const [transfers, setTransfers] = useState<Transfer[]>([]);
   const [notice, setNotice] = useState("");
+  // ssh yang tidak bisa dipakai (misalnya OpenSSH Windows terlalu lama) ditampilkan terus sampai aplikasi dibuka ulang.
+  const [sshProblem, setSshProblem] = useState<string | null>(null);
   const screens = useRef(new Map<string, () => string>());
   const unsaved = useRef(new Map<string, Map<string, string>>());
   const tabsRef = useRef(tabs); tabsRef.current = tabs;
@@ -47,6 +49,7 @@ export default function App() {
 
   useEffect(() => {
     reload();
+    api.checkSsh().then(setSshProblem).catch(() => {});
     const un = listen<TempestEvent>("tempest", ({ payload: e }) => {
       if (e.type === "prompt") setPrompts(p => [...p, e]);
       else if (e.type === "transfer") setTransfers(t => t.map(x => x.id === e.id ? e : x));
@@ -86,7 +89,7 @@ export default function App() {
 
   const send = useCallback(async (session: string, upload: boolean, from: string[], toDir: string) => {
     const jobs = from.map(f => ({ f, id: crypto.randomUUID() }));
-    setTransfers(t => [...jobs.map(j => ({ id: j.id, session, upload, name: base(j.f), done: 0, total: 0, state: "queued" as const, error: "" })), ...t]);
+    setTransfers(t => [...jobs.map(j => ({ id: j.id, session, upload, name: (upload ? localPaths : remotePaths).base(j.f), done: 0, total: 0, state: "queued" as const, error: "" })), ...t]);
     for (const j of jobs) {
       if (canceled.current.delete(j.id)) continue;
       await api.transfer(j.id, session, upload, j.f, toDir).catch(e => setTransfers(t => t.map(x => x.id === j.id ? { ...x, state: "failed", error: String(e) } : x)));
@@ -104,7 +107,7 @@ export default function App() {
 
   const deleteKey = async (k: Key) => {
     const n = servers.filter(s => s.keyId === k.id).length;
-    if (!await confirm("Hapus key ini?", `${k.name} (${k.kind})\n\n${n ? `${n} server yang memakainya kembali login pakai password. ` : ""}Private key-nya dihapus permanen dari keyring, jadi pastikan ada salinannya kalau masih dibutuhkan.`, "Hapus")) return;
+    if (!await confirm("Hapus key ini?", `${k.name} (${k.kind})\n\n${n ? `${n} server yang memakainya kembali login pakai password. ` : ""}Private key-nya dihapus permanen dari ${vault}, jadi pastikan ada salinannya kalau masih dibutuhkan.`, "Hapus")) return;
     await api.deleteKey(k.id).catch(e => setNotice(String(e))); reload();
   };
 
@@ -163,7 +166,7 @@ export default function App() {
             </button>
           ))}
         </nav>
-        {notice && <IconButton n="alert" on label={notice} onClick={() => setSlim(false)} />}
+        {(notice || sshProblem) && <IconButton n="alert" on label={sshProblem ?? notice} onClick={() => setSlim(false)} />}
         <IconButton n="plus" label="Tambah server" onClick={addServer} />
         <IconButton n="settings" label="Setting" onClick={() => setSetting(true)} />
       </aside> : <aside>
@@ -188,6 +191,7 @@ export default function App() {
           ))}
           {query && !groups.length && <p className="hint">Tidak ada server yang cocok</p>}
         </nav>
+        {sshProblem && <div className="notice" role="alert">{sshProblem}</div>}
         {notice && <div className="notice" role="alert">{notice}<IconButton n="x" label="Tutup" onClick={() => setNotice("")} /></div>}
         <div className="foot"><button onClick={addServer}><Icon n="plus" />Server</button><button onClick={() => setSetting(true)}><Icon n="settings" />Setting</button></div>
       </aside>}
@@ -221,6 +225,7 @@ export default function App() {
         {keychain && <KeychainPage keys={keys} servers={servers} onAdd={() => setKeyForm("new")} onApply={setApplying} onEdit={setKeyForm} onDelete={deleteKey} onNotice={setNotice} onClose={() => setKeychain(false)} />}
         {!keychain && !tabs.length && <div className="empty">
           <h1>{servers.length ? "Mau masuk ke server mana?" : "Belum ada server"}</h1>
+          {sshProblem && <p className="problem" role="alert">{sshProblem}</p>}
           <p>{servers.length ? "Pilih di samping, atau tekan Ctrl+K lalu ketik namanya." : "Tambahkan server pertama lewat form, atau tempel perintah ssh-nya."}</p>
           <div>{servers.length ? <button className="primary" onClick={() => setPalette(true)}><Icon n="search" />Cari server</button> : <button className="primary" onClick={addServer}><Icon n="plus" />Tambah server</button>}</div>
         </div>}

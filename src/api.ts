@@ -7,7 +7,7 @@ export interface Server {
 }
 export interface Key { id: string; name: string; kind: string; fingerprint: string; public: string; encrypted: boolean; generated: boolean; created: number; certificate: string; certUntil: string }
 export type KeySource = { from: "text"; text: string } | { from: "new" };
-export interface Entry { name: string; dir: boolean; link: boolean; size: number; modified: number }
+export interface Entry { name: string; dir: boolean; link: boolean; size: number; modified: number; hidden: boolean }
 export interface Transfer {
   id: string; session: string; upload: boolean; name: string; done: number; total: number;
   state: "queued" | "running" | "done" | "failed" | "canceled"; error: string;
@@ -29,6 +29,7 @@ export interface Summary { added: number; replaced: number; kept: number; same: 
 export const blank: Server = { id: "", name: "", group: "", host: "", port: 22, user: "", auth: "password", keyId: "", keyPath: "", tags: [], note: "", production: false, favorite: false, lastUsed: 0 };
 
 export const api = {
+  checkSsh: () => invoke<string | null>("check_ssh"),
   servers: () => invoke<Server[]>("servers"),
   save: (items: { server: Server; password: string | null }[]) => invoke<void>("save_servers", { items }),
   remove: (id: string) => invoke<void>("delete_server", { id }),
@@ -58,9 +59,36 @@ export const api = {
   cancelTransfer: (id: string) => invoke<void>("cancel_transfer", { id }),
 };
 
-export const join = (dir: string, name: string) => dir.replace(/\/+$/, "") + "/" + name;
-export const parent = (p: string) => p.replace(/\/+$/, "").replace(/\/[^/]*$/, "") || "/";
-export const base = (p: string) => p.replace(/\/+$/, "").split("/").pop() ?? "";
+export const windows = navigator.userAgent.includes("Windows");
+
+/** Aturan path untuk satu sisi. Server selalu memakai "/". Laptop Windows memakai "\\" dan drive,
+ *  dengan "" sebagai daftar drive. */
+export interface Paths { root: string; join: (dir: string, name: string) => string; parent: (p: string) => string; base: (p: string) => string }
+const posix: Paths = {
+  root: "/",
+  join: (dir, name) => dir.replace(/\/+$/, "") + "/" + name,
+  parent: p => p.replace(/\/+$/, "").replace(/\/[^/]*$/, "") || "/",
+  base: p => p.replace(/\/+$/, "").split("/").pop() ?? "",
+};
+const win: Paths = {
+  root: "",
+  // "" + "C:" = "C:\\", "C:\\" + "x" = "C:\\x"
+  join: (dir, name) => dir ? dir.replace(/[\\/]+$/, "") + "\\" + name : name + "\\",
+  parent: p => {
+    const t = p.replace(/[\\/]+$/, "");
+    if (/^[a-z]:$/i.test(t)) return "";
+    const i = Math.max(t.lastIndexOf("\\"), t.lastIndexOf("/"));
+    if (i < 0) return "";
+    const up = t.slice(0, i);
+    return /^[a-z]:$/i.test(up) ? up + "\\" : up;
+  },
+  base: p => p.replace(/[\\/]+$/, "").split(/[\\/]/).pop() ?? "",
+};
+export const remotePaths = posix;
+/** Tempat password dan key disimpan, untuk teks di tampilan. */
+export const vault = windows ? "penyimpanan rahasia Windows" : "keyring";
+export const knownHosts = windows ? "%USERPROFILE%\\.ssh\\known_hosts" : "~/.ssh/known_hosts";
+export const localPaths = windows ? win : posix;
 export const size = (n: number) => {
   if (n < 1024) return n + " B";
   const u = ["KB", "MB", "GB", "TB"]; let i = -1;

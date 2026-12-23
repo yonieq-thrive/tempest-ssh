@@ -4,13 +4,13 @@
 
 # Tempest SSH
 
-Klien SSH dan SFTP desktop untuk Linux, dibuat untuk yang harus mengurus banyak server.
+Klien SSH dan SFTP desktop untuk Linux dan Windows, dibuat untuk yang harus mengurus banyak server.
 
 </div>
 
 ![Terminal Tempest SSH dengan daftar server di samping](docs/gambar/terminal.png)
 
-Koneksinya memakai `ssh` bawaan sistem, bukan implementasi SSH sendiri. Password dan private key disimpan di keyring laptop, bukan di file biasa. Tidak ada akun dan tidak ada sinkronisasi ke cloud.
+Koneksinya memakai `ssh` bawaan sistem, bukan implementasi SSH sendiri. Password dan private key disimpan di keyring laptop (di Windows: Credential Manager dan DPAPI), bukan di file biasa. Tidak ada akun dan tidak ada sinkronisasi ke cloud.
 
 > Semua server, alamat, dan key di gambar halaman ini adalah contoh.
 
@@ -38,19 +38,34 @@ Koneksinya memakai `ssh` bawaan sistem, bukan implementasi SSH sendiri. Password
 
 ## Pemasangan
 
-Dikembangkan dan dites di Parrot OS 7 (berbasis Debian) dengan KDE Plasma.
+Dikembangkan dan dites di Parrot OS 7 (berbasis Debian) dengan KDE Plasma. Versi Windows dites di Windows 11 (x64).
 
 ### Unduh paket siap pakai
 
-Ambil dari halaman [Releases](https://github.com/yonieq-thrive/tempest-ssh/releases). Semua paket untuk Linux 64-bit (x86_64).
+Ambil dari halaman [Releases](https://github.com/yonieq-thrive/tempest-ssh/releases). Semua paket untuk 64-bit (x86_64).
 
 | File | Untuk | Cara pasang |
 |---|---|---|
 | `.deb` | Debian 12+, Ubuntu 22.04+, Parrot, Kali, Mint | `sudo apt install ./Tempest-SSH_*.deb` |
 | `.rpm` | Fedora | `sudo dnf install ./Tempest-SSH-*.rpm` |
 | `.AppImage` | Distro lain, tanpa dipasang | `chmod +x Tempest-SSH_*.AppImage`, lalu jalankan |
+| `-setup.exe` | Windows 10 dan 11 | Klik dua kali, lihat [Windows](#windows) |
 
 AppImage tetap membutuhkan `ssh` dan keyring dari sistem. Cocokkan unduhan dengan `sha256sum -c SHA256SUMS --ignore-missing`.
+
+### Windows
+
+1. Pastikan OpenSSH Client versi **8.6 atau lebih baru** terpasang. Cek di PowerShell dengan `ssh -V`. Windows 11 dan Windows 10 yang rutin diperbarui biasanya sudah punya. Kalau belum ada atau versinya lebih lama, pasang lewat **Setting > Sistem > Fitur opsional > OpenSSH Client**, atau `winget install Microsoft.OpenSSH.Preview`. Aplikasi memberi tahu saat dibuka kalau `ssh` belum memenuhi.
+2. Jalankan `Tempest-SSH_*_x64-setup.exe`. Aplikasi dipasang untuk user ini saja di `%LOCALAPPDATA%\Tempest SSH`, tanpa hak administrator. WebView2 ikut dipasang otomatis kalau belum ada.
+3. Buka **Tempest SSH** dari Start Menu.
+
+Installer belum ditandatangani, jadi **SmartScreen** akan menampilkan "Windows protected your PC". Klik **More info**, lalu **Run anyway**. Sebelumnya, cocokkan dulu hash-nya dengan `SHA256SUMS`:
+
+```powershell
+Get-FileHash .\Tempest-SSH_*_x64-setup.exe -Algorithm SHA256
+```
+
+Hapus lewat **Setting > Aplikasi > Aplikasi terinstal**. Daftar server dan Keychain tetap disimpan, kecuali kotak **Delete the application data** di uninstaller dicentang. Password di Credential Manager tidak ikut terhapus. Hapus manual lewat **Credential Manager > Windows Credentials**, entri yang berakhiran `.tempest-ssh`.
 
 ### Build dari source
 
@@ -91,6 +106,17 @@ Tanpa hak root, cukup salin programnya:
 ```bash
 install -Dm755 src-tauri/target/release/tempest-ssh ~/.local/bin/tempest-ssh
 ```
+
+#### Build di Windows
+
+Butuh Git, Node.js 24 LTS, Rust dari [rustup.rs](https://rustup.rs) (toolchain MSVC), dan Visual Studio Build Tools dengan komponen **Desktop development with C++**.
+
+```powershell
+npm ci
+npm run tauri build
+```
+
+Installer ada di `src-tauri\target\release\bundle\nsis\`.
 
 ## Cara pakai
 
@@ -209,24 +235,30 @@ Password ekspor tidak disimpan di mana pun. Kalau lupa, file itu tidak bisa dibu
 
 | Data | Lokasi |
 |---|---|
-| Daftar server | `~/.config/tempest-ssh/servers.json` |
-| Nama key, sidik jari, public key, certificate | `~/.config/tempest-ssh/keys.json` |
-| File ekspor | Lokasi yang dipilih sendiri. Dienkripsi dengan Argon2id dan XChaCha20-Poly1305 kalau berisi data rahasia |
-| Password, private key, passphrase | Keyring, dengan nama layanan `tempest-ssh` |
-| Identitas server | `~/.ssh/known_hosts`, sama dengan `ssh` biasa |
+| Data | Linux | Windows |
+|---|---|---|
+| Daftar server | `~/.config/tempest-ssh/servers.json` | `%APPDATA%\tempest-ssh\servers.json` |
+| Nama key, sidik jari, public key, certificate | `~/.config/tempest-ssh/keys.json` | `%APPDATA%\tempest-ssh\keys.json` |
+| Password dan passphrase | Keyring, layanan `tempest-ssh` | Credential Manager, entri berakhiran `.tempest-ssh` |
+| Private key dari Keychain | Keyring, layanan `tempest-ssh` | `%LOCALAPPDATA%\tempest-ssh\keys\*.dpapi`, dienkripsi DPAPI untuk user ini |
+| File sementara saat login | `$XDG_RUNTIME_DIR/tempest-ssh` | `%LOCALAPPDATA%\tempest-ssh\run` |
+| Identitas server | `~/.ssh/known_hosts` | `%USERPROFILE%\.ssh\known_hosts` |
+| File ekspor | Lokasi yang dipilih sendiri. Dienkripsi dengan Argon2id dan XChaCha20-Poly1305 kalau berisi data rahasia | Sama |
 
-- Kedua file JSON hanya bisa dibaca pemiliknya (izin `600`) dan tidak berisi password atau private key.
-- Password diserahkan ke `ssh` lewat `SSH_ASKPASS`, jadi tidak pernah muncul di daftar proses.
+- Kedua file JSON hanya bisa dibaca pemiliknya (izin `600` di Linux, ACL khusus user ini di Windows) dan tidak berisi password atau private key.
+- Di Windows, private key tidak disimpan di Credential Manager karena satu entri dibatasi sekitar 2,5 KB, sedangkan key RSA 4096 lebih besar dari itu. Key dienkripsi dengan DPAPI, jadi hanya bisa dibuka oleh akun Windows yang sama.
+- Password diserahkan ke `ssh` lewat `SSH_ASKPASS`, jadi tidak pernah muncul di daftar proses. Jalurnya Unix socket di Linux dan named pipe di Windows, keduanya hanya bisa dibuka user yang sama dan memakai token acak per sesi.
 - Password tersimpan hanya diberikan kalau pertanyaannya memang untuk `user@host` server tersebut, dan hanya sekali. Setelah itu aplikasi bertanya ke pengguna.
-- Private key dari Keychain ditulis ke folder runtime (`$XDG_RUNTIME_DIR`) saat login, lalu dihapus setelah tersambung.
+- Private key dari Keychain ditulis ke folder sementara di atas saat login, lalu dihapus setelah tersambung, saat gagal, dan saat aplikasi ditutup. Sisa dari aplikasi yang mati mendadak dibersihkan saat aplikasi dibuka lagi.
 
-**Cadangan.** Menyalin folder `~/.config/tempest-ssh` hanya mencadangkan daftarnya. Simpan sendiri file `.pem` aslinya, karena private key tidak bisa dilihat lagi dari aplikasi. Untuk memindahkan semuanya sekaligus, pakai [Ekspor](#ekspor-dan-impor).
+**Cadangan.** Menyalin folder `~/.config/tempest-ssh` (Windows: `%APPDATA%\tempest-ssh`) hanya mencadangkan daftarnya. Simpan sendiri file `.pem` aslinya, karena private key tidak bisa dilihat lagi dari aplikasi. Untuk memindahkan semuanya sekaligus, termasuk antara Linux dan Windows, pakai [Ekspor](#ekspor-dan-impor).
 
 ## Mengatasi masalah
 
 | Masalah | Yang bisa dicoba |
 |---|---|
 | Server tidak terjangkau | Nyalakan VPN, lalu cek host dan port |
+| Windows: OpenSSH terlalu lama atau tidak ada | Pasang OpenSSH Client 8.6 ke atas, lihat [Windows](#windows) |
 | Password terus ditanya | Pastikan keyring aktif dan tidak terkunci, dan centang pilihan simpan |
 | File key ditolak karena izinnya | Klik **Perbaiki izin dan sambungkan** |
 | Login ditolak setelah memakai key baru | Pasang public key-nya di `~/.ssh/authorized_keys` pada server |
@@ -234,7 +266,10 @@ Password ekspor tidak disimpan di mana pun. Kalau lupa, file itu tidak bisa dibu
 
 ## Batasan
 
-- Baru dites di Linux.
+- Dites di Linux (Parrot OS 7) dan Windows 11. Windows 10 belum dites langsung.
+- Di Windows, OpenSSH tidak mendukung `ControlMaster`, jadi panel file membuka koneksi kedua. Password dan passphrase dari login terminal dipakai lagi, tapi kode OTP atau 2FA akan ditanyakan sekali lagi.
+- Di Windows, versi OpenSSH minimum ditentukan dari dokumentasi (fitur `SSH_ASKPASS_REQUIRE`). Yang benar-benar dites baru versi 9.5.
+- Nama file di server yang tidak sah di Windows (misalnya berisi `:` atau `?`, atau bernama `CON`) tidak bisa diunduh. Ganti dulu namanya di server.
 - File belum bisa diseret keluar jendela ke file manager. Untuk mengunduh, seret ke panel laptop.
 - Belum ada port forwarding, snippet perintah, dan layar terbagi.
 - Kalau host yang diisi adalah alias `HostName` dari `~/.ssh/config`, password tersimpan tidak diberikan otomatis. Isi alamat aslinya, atau pakai key.
@@ -251,7 +286,7 @@ npm run tauri build -- --no-bundle     # program saja, tanpa paket .deb
 
 ### Tes
 
-Tes integrasi memakai server SSH sekali pakai di container, jadi butuh [Podman](https://podman.io) dan keyring yang tidak terkunci.
+Tes integrasi memakai server SSH sekali pakai di container, jadi butuh [Podman](https://podman.io) dan keyring yang tidak terkunci. Tes ini tidak menyentuh `known_hosts` milik Anda karena memakai `TEMPEST_SSH_CONFIG`.
 
 ```bash
 cd src-tauri
@@ -261,9 +296,19 @@ cargo test --test ssh -- --ignored --test-threads=1    # tes integrasi
 tests/server.sh stop                                   # matikan dan bersihkan
 ```
 
+Di Windows, servernya dijalankan di WSL yang punya Podman, lalu key tesnya disalin ke `%TEMP%\tempest-test`:
+
+```powershell
+cd src-tauri
+cargo test --lib
+powershell -File tests\server.ps1
+cargo test --test ssh -- --ignored --test-threads=1
+powershell -File tests\server.ps1 stop
+```
+
 ### Membuat rilis
 
-Samakan versi di `package.json`, `src-tauri/Cargo.toml`, dan `src-tauri/tauri.conf.json`, lalu commit dan kirim tag-nya. GitHub Actions mem-build semua paket dan menerbitkannya di Releases.
+Samakan versi di `package.json`, `src-tauri/Cargo.toml`, dan `src-tauri/tauri.conf.json`, lalu commit dan kirim tag-nya. GitHub Actions mem-build paket Linux dan installer Windows, lalu menerbitkannya di Releases hanya kalau keduanya berhasil.
 
 ```bash
 git tag v0.1.1
@@ -285,6 +330,8 @@ flowchart LR
 
 Tiap tab menjalankan satu proses `ssh` di dalam PTY dengan `ControlMaster`. Panel file menumpang koneksi itu, jadi tidak perlu login dua kali.
 
+Di Windows, `ssh` berjalan di ConPTY. Karena `ControlMaster` tidak didukung, panel file membuka proses `ssh -s sftp` kedua dengan key dan certificate yang sama. Tanda "sudah tersambung" datang dari `LocalCommand`, yang memanggil program ini sendiri setelah login berhasil.
+
 ### Susunan kode
 
 | Berkas | Isi |
@@ -293,7 +340,8 @@ Tiap tab menjalankan satu proses `ssh` di dalam PTY dengan `ControlMaster`. Pane
 | `src-tauri/src/askpass.rs` | Menjawab pertanyaan password dan host key dari `ssh` |
 | `src-tauri/src/sftp.rs` | Daftar file, unggah, unduh |
 | `src-tauri/src/keys.rs` | Keychain: memeriksa, merapikan, dan menyimpan key |
-| `src-tauri/src/secrets.rs` | Akses ke keyring |
+| `src-tauri/src/secrets.rs` | Akses ke keyring, Credential Manager, dan DPAPI |
+| `src-tauri/src/platform/` | Bagian khusus Linux (`unix.rs`) dan Windows (`windows.rs`): izin file, askpass, proses `ssh` |
 | `src-tauri/src/store.rs` | Daftar server |
 | `src/App.tsx` | Layar utama, tab, sidebar, pencarian |
 | `src/Terminal.tsx` | Terminal |
